@@ -16,6 +16,7 @@
     set: (v, a) => toks(v).length > 0 && toks(v).sort().join() === toks(a).sort().join(),
     edge: (v, a) => { const n = s => (lat(s).toLowerCase().match(/[a-z0-9]/g) || []).sort().join(''); return n(v) !== '' && n(v) === n(a); },
     sets: (v, a) => { const n = s => lat(s).split(/[\/;|\n]|\}\s*,?\s*\{?/).map(x => toks(x).map(Number).sort((p, q) => p - q).join()).filter(Boolean).sort().join('|'); return n(v) !== '' && n(v) === n(a); },
+    pts: (v, a) => { const n = s => { const t = toks(s).map(Number), r = []; if (t.length % 2 || t.some(isNaN)) return ''; for (let i = 0; i < t.length; i += 2) r.push(t[i] + ',' + t[i + 1]); return [...new Set(r)].sort().join('|'); }; return n(v) !== '' && n(v) === n(a); },
     sel: (v, a) => v === a
   };
   const check = (f, v) => (f.ok ? !!f.ok(lat(v)) : cmp[f.k](v, f.a));
@@ -151,6 +152,35 @@
       const o = [['y', 'SELECT'], ['n', 'skip']];
       return { text: 'Trace the activity selector on the 7 activities (sorted by finish time) and output the maximum compatible set.', hint: '', show: [], trace: t, form: [{ head: ['i', 's[i]', 'f[i]', 'القرار'], rows: t.s.map((s, i) => [`a${i + 1}`, String(s), String(t.f[i]), F('sel', t.sel.includes(i + 1) ? 'y' : 'n', { opts: o })]) }, { items: [{ label: 'عدد الأنشطة المختارة', f: F('num', t.sel.length, { wt: 2 }) }] }] };
     },
+    lp(r) {
+      const p1 = () => ({ a: r.int(1, 3), b: r.int(1, 3), op: '≤', c: r.int(3, 18) });
+      const t = until(() => { const k = r(), c1 = k < .3 ? { a: -1, b: 1, op: '≤', c: r.int(1, 4) } : k < .55 ? { a: 1, b: 0, op: '≤', c: r.int(2, 6) } : p1(); const x = E.lp({ z: [r.int(1, 6), r.int(1, 6)], cons: [c1, p1()] }); return x; },
+        x => x.kind === 'optimal' && !x.tie && x.its.length === 1 && x.corners.length === 4 && x.corners.every(p => p.every(Number.isInteger)) && x.C.every(k => k.pts.every(p => p.every(q => Number.isInteger(q) && q <= 12))) && x.its[0].x.every(q => q > 0));
+      const S = [['opt', 'Optimal solution at a corner'], ['unb', 'Unbounded'], ['inf', 'Infeasible']], a = r.int(2, 5), b = a + r.int(1, 4), c = r.int(2, 6);
+      const [q2, k2, w2] = r.pick([[`Maximize x + y subject to: x + y ≤ ${a}, x + y ≥ ${b}`, 'inf', `مستحيل المجموع يكون \`≤ ${a}\` و \`≥ ${b}\` مع بعض. المنطقة فاضية: \`infeasible\`.`], [`Maximize x + y subject to: y ≤ x + ${a}`, 'unb', 'ما فيه شي يوقف `x`، فنكبّرها ونكبّر `z` بلا حد: `unbounded`.'], [`Maximize 2x + y subject to: y ≤ ${c}`, 'unb', 'فيه حد على `y` بس، و `x` مفتوحة: `unbounded`.'], [`Maximize x + 2y subject to: x ≤ ${a}, y ≤ ${c}`, 'opt', `المنطقة مستطيل مقفول، والحل عند \`(${a},${c})\`.`], [`Maximize x + y subject to: x ≥ ${b}, x ≤ ${a}`, 'inf', `ما فيه \`x\` أكبر من \`${b}\` وأصغر من \`${a}\` بنفس الوقت: \`infeasible\`.`]]);
+      t.add(`الفقرة (b): ${w2}`);
+      const tf = [['T', 'TRUE'], ['F', 'FALSE']], num = (p, i) => (p ? F('num', p[i]) : '—');
+      return { text: `(a) Solve geometrically: Maximize z = ${t.zt} subject to: ${t.C.map(k => k.t).join(', ')}, x ≥ 0, y ≥ 0.\n(b) Classify: ${q2}, x ≥ 0, y ≥ 0.`, hint: 'ارسمها على ورقة أول. والنقاط اكتبها كذا: `(0,0) (2,0)`.', show: [], trace: t,
+        form: [{ head: ['Line', 'y (x=0)', 'x (y=0)', 'Test (0,0)'], rows: t.C.map(k => [`${E.expr(k.a, k.b)} = ${k.c}`, num(k.b && [0, k.c / k.b], 1), num(k.a && [k.c / k.a, 0], 0), F('sel', k.yes ? 'T' : 'F', { opts: tf })]) },
+          { items: [{ label: 'نقطة تقاطع الخطين', f: F('list', t.its[0].x.join(','), { wt: 2, ph: '(x,y)', show: `(${t.its[0].x.join(',')})` }) }, { label: 'كل زوايا المنطقة', f: F('pts', t.corners.map(p => `(${p.join(',')})`).join(' '), { wt: 3, wide: true, ltr: true }) }, { label: 'x', f: F('num', t.best[0], { wt: 1 }) }, { label: 'y', f: F('num', t.best[1], { wt: 1 }) }, { label: 'Max z', f: F('num', t.zmax, { wt: 2 }) }, { label: 'الفقرة (b)', radio: true, f: F('sel', k2, { wt: 2, opts: S }) }] }] };
+    },
+    iter(r) {
+      const pool = [
+        ['Iterative Improvement is primarily used for:', 'Optimization problems', ['Sorting problems', 'String matching problems', 'Undecidable problems'], 'ندور الأحسن: `optimization`.'],
+        ['An Iterative Improvement algorithm always begins with:', 'A feasible solution', ['An optimal solution', 'An infeasible solution', 'All possible solutions'], 'يبدأ من حل مسموح `feasible`.'],
+        ['A feasible solution is:', 'A solution that satisfies all constraints', ['The solution with the best objective value', 'A solution that satisfies at least one constraint', 'The last solution the algorithm visits'], '`feasible` يعني يحقق كل الشروط.'],
+        ['An Iterative Improvement algorithm terminates when:', 'No allowed local change improves the objective', ['A fixed number of steps has passed', 'All solutions have been tried', 'The first solution is found'], 'يوقف لما ما يبقى تغيير يحسّن.'],
+        ['The local vs. global optimum issue means the algorithm:', 'May stop at a locally optimal but globally suboptimal solution', ['Always finds the global optimum', 'Never terminates', 'Cannot start without the optimal solution'], 'يوقف عند أحسن حل حوله، وممكن فيه أحسن بعيد.'],
+        ['The slide analogy for local vs. global optimum is finding:', 'The highest point in a hilly area on a foggy day', ['The shortest road between two cities', 'A word in a dictionary', 'The heaviest item in a bag'], 'ضباب وتلال: توصل قمة وما تشوف الأعلى منها.'],
+        ['Which problem is solved by Iterative Improvement?', 'Maximum flow', ['Counting sort', 'Hashing', 'String matching'], 'الأربع: `LP` و `Max-Flow` و `Matching` و `Stable Marriage`.'],
+        ['Which one is NOT a Chapter 19 Iterative Improvement example?', 'Huffman coding', ['Linear programming', 'Maximum matching', 'Stable marriage'], '`Huffman` من الـ `greedy`، مو من الأربع.'],
+        ['Each step of Iterative Improvement moves to:', 'A feasible solution with a better objective value', ['An infeasible solution', 'A random solution', 'A solution with a worse objective value'], 'كل خطوة لازم تبقى مسموحة وتكون أحسن.'],
+        ['If a linear program has an optimal solution, it can be found at:', 'A corner point of the feasible region', ['The center of the feasible region', 'The origin only', 'A point outside the feasible region'], 'الحل الأمثل عند زاوية.'],
+        ['A linear program with an empty feasible region is called:', 'Infeasible', ['Unbounded', 'Optimal', 'Stable'], 'ما فيه ولا نقطة تحقق الشروط: `infeasible`.'],
+        ['If z can grow forever inside the feasible region, the problem is:', 'Unbounded', ['Infeasible', 'Optimal', 'Undecidable'], 'ما فيه حد لـ `z`: `unbounded`.']];
+      const it = r.shuf(pool).slice(0, 6);
+      return { text: 'Chapter 19 Iterative Improvement: choose the correct answer for each statement.', hint: '', show: [], form: [{ items: it.map((x, i) => ({ label: `${i + 1}. ${x[0]}`, radio: true, f: F('sel', x[1], { opts: r.shuf([x[1], ...x[2]]).map(o => [o, o]) }) })) }], trace: E.statements({ intro: 'نمشي على الفقرات وحدة وحدة.', items: it.map(x => ({ q: x[0], a: x[1], why: x[3] })) }) };
+    },
     huffman(r) {
       const t = until(() => { const fr = {}; let left = 100; 'abcde'.split('').forEach((c, i) => { const v = i === 4 ? left : r.int(5, Math.max(6, Math.floor(left / 2))); fr[c] = v; left -= v; }); if (Object.values(fr).some(v => v < 4)) return null; const x = E.huffman({ freq: fr }); x.fr = fr; return x; }, x => !x.ties);
       const cs = Object.keys(t.fr);
@@ -159,7 +189,9 @@
   };
   function make(topic, seed) { n = 0; const q = gen[topic](rng(seed)); q.topic = topic; return q; }
   /* 30 درجة على نمط الفاينل */
-  const PLAN = [[5, ['dijkstra']], [3, ['subset']], [3, ['np']], [4, ['flow', 'bip']], [3, ['kruskal', 'bb']], [3, ['coinrow', 'change']], [4, ['horspool', 'bm']], [2, ['loops']], [3, ['stable', 'counting', 'hash', 'activity', 'huffman']]];
-  function exam(seed) { const r = rng(seed); return PLAN.map(([marks, t]) => ({ marks, ...make(r.pick(t), r.int(1, 1e9)) })); }
+  const V1 = [[5, ['dijkstra']], [3, ['subset']], [3, ['np']], [4, ['flow', 'bip']], [3, ['kruskal', 'bb']], [3, ['coinrow', 'change']], [4, ['horspool', 'bm']], [2, ['loops']], [3, ['stable', 'counting', 'hash', 'activity', 'huffman']]];
+  const PLAN = [[4, ['dijkstra']], [3, ['subset']], [3, ['np']], [3, ['flow', 'bip']], [3, ['kruskal', 'bb']], [3, ['coinrow', 'change']], [3, ['horspool', 'bm']], [2, ['loops']], [3, ['stable', 'counting', 'hash', 'activity', 'huffman']], [3, ['lp', 'iter']]];
+  /* الاختبارات المحفوظة قبل إضافة شابتر 19 ما فيها v، فتبقى على توزيعها القديم */
+  function exam(seed, v) { const r = rng(seed); return (v ? PLAN : V1).map(([marks, t]) => ({ marks, ...make(r.pick(t), r.int(1, 1e9)) })); }
   root.X = { make, exam, grade, check, fieldsOf, gen, PLAN, MINUTES: 120, TOTAL: E.sum(PLAN.map(p => p[0])) };
 })(typeof window === 'undefined' ? globalThis : window);

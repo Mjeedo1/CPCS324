@@ -559,6 +559,53 @@
     steps.forEach(([t, hl, d, f]) => { if (f) lines.push(f); T.add(t, { c: { hl }, d: { on: d }, f: { lines: lines.slice() } }); });
     return { ...T, answer };
   }
+  /* ---------- Linear programming بالرسم ----------
+     cons: {a, b, op, c, t?, pts?} تعني a·x + b·y op c. الشرطين x ≥ 0 و y ≥ 0 دايم موجودين. */
+  const nm = v => r2(v).replace('-', '−'), P = p => `(${nm(p[0])},${nm(p[1])})`;
+  const expr = (a, b) => { const t = (k, v) => (Math.abs(k) === 1 ? '' : nm(Math.abs(k))) + v; return [a ? (a < 0 ? '−' : '') + t(a, 'x') : '', b ? (a ? (b < 0 ? ' − ' : ' + ') : b < 0 ? '−' : '') + t(b, 'y') : ''].join(''); };
+  function lp({ z, cons }) {
+    const C = cons.map(k => ({ ...k, t: k.t || `${expr(k.a, k.b)} ${k.op} ${nm(k.c)}` })), le = k => (k.op === '≤' ? [k.a, k.b, k.c] : [-k.a, -k.b, -k.c]), H = C.map(le), ax = [[-1, 0, 0], [0, -1, 0]], all = [...H, ...ax], eps = 1e-9;
+    const Z = p => z[0] * p[0] + z[1] * p[1], cross = (p, q) => { const D = p[0] * q[1] - q[0] * p[1]; return Math.abs(D) < eps ? null : [(p[2] * q[1] - q[2] * p[1]) / D + 0, (p[0] * q[2] - q[0] * p[2]) / D + 0]; };
+    const ok = p => all.every(h => h[0] * p[0] + h[1] * p[1] <= h[2] + 1e-7);
+    let cs = []; all.forEach((p, i) => all.forEach((q, j) => { if (j > i) { const x = cross(p, q); if (x && ok(x) && !cs.some(y => Math.hypot(x[0] - y[0], x[1] - y[1]) < 1e-6)) cs.push([Math.abs(x[0]) < eps ? 0 : x[0], Math.abs(x[1]) < eps ? 0 : x[1]]); } }));
+    const mid = cs.length ? [sum(cs.map(p => p[0])) / cs.length, sum(cs.map(p => p[1])) / cs.length] : [0, 0], an = p => { const t = Math.atan2(p[1] - mid[1], p[0] - mid[0]); return t < -Math.PI * .999 ? Math.PI : t; }; cs.sort((p, q) => an(p) - an(q));
+    const o = cs.findIndex(p => !p[0] && !p[1]); if (o > 0) cs = [...cs.slice(o), ...cs.slice(0, o)];
+    /* اتجاه مفتوح: يبقى داخل كل الشروط مهما مشينا فيه */
+    const dirs = [[1, 0], [0, 1], ...H.flatMap(h => [[h[1], -h[0]], [-h[1], h[0]]])].filter(d => d[0] >= 0 && d[1] >= 0 && H.every(h => h[0] * d[0] + h[1] * d[1] <= eps)), open = cs.length > 0 && dirs.length > 0, up = cs.length ? dirs.find(d => Z(d) > eps) : null;
+    const kind = !cs.length ? 'infeasible' : up ? 'unbounded' : 'optimal', best = kind === 'optimal' ? cs.reduce((a, b) => (Z(b) > Z(a) + eps ? b : a)) : null, tie = best && cs.filter(p => Math.abs(Z(p) - Z(best)) < 1e-6).length > 1;
+    C.forEach(k => { if (!k.pts) k.pts = !k.b ? [[k.c / k.a, 0]] : !k.a ? [[0, k.c / k.b]] : k.c ? [[0, k.c / k.b], [k.c / k.a, 0]] : [[0, 0], [1, -k.a / k.b]]; });
+    const see = [...cs, ...C.flatMap(k => k.pts)], top = i => Math.max(...see.map(p => p[i])), low = i => Math.max(-2, Math.min(0, ...see.map(p => p[i]))), v = { x0: low(0) - .4, x1: top(0) * (open ? 2.2 : 1.12) + .8, y0: low(1) - .4, y1: top(1) * (open ? 1.5 : 1.12) + .8 };
+    const clip = (poly, h) => poly.flatMap((p, i) => { const q = poly[(i + 1) % poly.length], f = x => h[0] * x[0] + h[1] * x[1] - h[2], a = f(p), b = f(q), r = []; if (a <= eps) r.push(p); if ((a < -eps && b > eps) || (a > eps && b < -eps)) r.push([p[0] + (q[0] - p[0]) * a / (a - b), p[1] + (q[1] - p[1]) * a / (a - b)]); return r; });
+    const polys = [[[0, 0], [v.x1, 0], [v.x1, v.y1], [0, v.y1]]]; H.forEach(h => polys.push(clip(polys[polys.length - 1], h)));
+    const zt = expr(z[0], z[1]), T = trace([{ id: 'p', type: 'plane', view: v, polys, lines: C.map(k => ({ a: k.a, b: k.b, c: k.c })) }, { id: 'z', type: 'table', head: ['Corner point', `z = ${zt}`] }, { id: 'l', type: 'lines' }]), lines = [];
+    const rows = cs.map(() => ['', '']), L = () => lines.slice();
+    T.add(`المطلوب أكبر \`z = ${zt}\`. الشرطين \`x ≥ 0\` و \`y ≥ 0\` يعنون إننا في الربع الأول بس.`, { p: { n: 0, reg: 0, pts: [] }, z: { rows: clone(rows), hl: {} }, l: { lines: [] } });
+    C.forEach((k, i) => {
+      const e = `${expr(k.a, k.b)} = ${nm(k.c)}`, tp = k.c ? [0, 0] : [1, 0], val = k.a * tp[0] + k.b * tp[1], yes = k.op === '≤' ? val <= k.c : val >= k.c, pts = k.pts.map(p => [p[0], p[1], '']); k.yes = yes; k.tp = tp;
+      T.add(`الشرط ${i + 1}: \`${k.t}\`. نخليه خط \`${e}\` ${k.pts.length > 1 ? `ونطلع نقطتين منه: \`${k.pts.map(P).join(' , ')}\`` : `وهذا خط ${k.b ? 'أفقي' : 'عمودي'} يمر على \`${P(k.pts[0])}\``}، ونوصل.`, { p: { n: i + 1, cur: i, reg: i, pts } });
+      lines.push(`Line ${i + 1}: ${e} → ${k.pts.map(P).join(', ')} | Test ${P(tp)}: ${nm(val)} ${k.op} ${nm(k.c)} ${yes ? 'TRUE' : 'FALSE'}`);
+      T.add(`أي جهة نظلل؟ ${k.c ? '' : 'الخط يمر على `(0,0)`، فما تنفع للتجربة. '}نجرب \`${P(tp)}\`: \`${nm(val)} ${k.op} ${nm(k.c)}\` ${yes ? 'صح، فنظلل الجهة اللي هي فيها.' : 'غلط، فنظلل الجهة الثانية.'}`, { p: { n: i + 1, cur: i, reg: i + 1, pts: [[...tp, 'test']] }, l: { lines: L() } });
+    });
+    if (kind === 'infeasible') { lines.push('Empty region → INFEASIBLE'); T.add('ما فيه ولا نقطة تحقق كل الشروط مع بعض. المنطقة فاضية: `infeasible`، ما فيه حل.', { p: { n: C.length, reg: C.length, pts: [] }, l: { lines: L() } }); return { ...T, C, corners: cs, kind, answer: 'INFEASIBLE: no solution' }; }
+    const rn = { n: C.length, reg: C.length };
+    T.add(`المنطقة المشتركة بين كل الشروط هي الـ feasible region.${open ? ' وانتبه: مفتوحة، ما فيه شي يوقفها.' : ' الحل دايم عند زاوية من زواياها.'}`, { p: { ...rn, pts: [] } });
+    const its = []; H.forEach((p, i) => H.forEach((q, j) => { if (j > i) { const x = cross(p, q); if (x && ok(x)) { const A = C[i], B = C[j]; let k = A.a * B.b - B.a * A.b, m = A.c * B.b - B.c * A.b; if (k < 0) { k = -k; m = -m; } its.push({ i, j, x });
+      const one = A.b && B.b ? `\`${k === 1 ? '' : nm(k)}x = ${nm(m)}\`، يعني \`x = ${nm(x[0])}\`` : `\`x = ${nm(x[0])}\``;
+      lines.push(`Intersection of lines ${i + 1} and ${j + 1}: ${P(x)}`);
+      T.add(`نقطة تقاطع الخطين ${i + 1} و ${j + 1}: ${A.b && B.b ? 'نحل المعادلتين ونتخلص من `y`: ' : 'من الخط العمودي '}${one}، ونعوض فيطلع \`y = ${nm(x[1])}\`. النقطة \`${P(x)}\`.`, { p: { ...rn, pts: [[...x, 'cur']] }, l: { lines: L() } }); } } }));
+    cs.forEach((p, i) => { rows[i] = [P(p), nm(Z(p))]; T.add(`الزاوية \`${P(p)}\`: نعوض في \`z\` ويطلع \`${nm(Z(p))}\`.`, { p: { ...rn, pts: cs.slice(0, i + 1).map((q, j) => [...q, j === i ? 'cur' : '']) }, z: { rows: clone(rows), hl: { [`${i},*`]: 'cur' } } }); });
+    let answer;
+    if (kind === 'unbounded') {
+      const s = cs.reduce((a, b) => (Z(b) > Z(a) ? b : a)), far = [10, 100].map(t => [s[0] + up[0] * t, s[1] + up[1] * t]);
+      lines.push('Region is UNBOUNDED and z → +∞ → no finite optimal solution');
+      T.add(`نمشي في الاتجاه المفتوح: ${far.map(p => `عند \`${P(p)}\` يصير \`z = ${nm(Z(p))}\``).join('، و')}. كل ما بعدنا كبر، وما فيه حد يوقفه.`, { p: { ...rn, pts: cs.map(q => [...q, '']), ray: [...s, ...up] }, z: { rows: clone(rows), hl: {} } });
+      answer = 'Feasible region is UNBOUNDED (z → +∞): no finite optimal solution'; T.add('الجواب: `UNBOUNDED`، ما فيه حل أمثل محدود. لا تكتب أكبر زاوية كأنها الحل.', { l: { lines: L() } });
+    } else {
+      const b = cs.indexOf(best); rows[b][1] += ' MAX'; answer = `Optimal: x = ${nm(best[0])}, y = ${nm(best[1])}, Max z = ${nm(Z(best))}`; lines.push(answer);
+      T.add(`أكبر قيمة \`${nm(Z(best))}\` عند \`${P(best)}\`. هذا الحل: \`x = ${nm(best[0])}\` و \`y = ${nm(best[1])}\`.`, { p: { ...rn, pts: cs.map((q, j) => [...q, j === b ? 'ok' : '']) }, z: { rows: clone(rows), hl: { [`${b},*`]: 'new' } }, l: { lines: L() } });
+    }
+    return { ...T, C, corners: cs, its, kind, best, tie, zmax: best && Z(best), open, zt, answer };
+  }
   /* ---------- قوائم مطابقة ---------- */
   function statements({ items, intro }) {
     const T = trace([{ id: 's', type: 'state', items: items.map(x => x.q) }]), ans = [];
@@ -568,5 +615,5 @@
   }
   function venn(steps, answer) { const T = trace([{ id: 'v', type: 'venn' }, { id: 'l', type: 'lines', prose: true }]), lines = []; steps.forEach(([t, on, l]) => { if (l) lines.push(l); T.add(t, { v: { on }, l: { lines: lines.slice() } }); }); return { ...T, answer }; }
 
-  root.E = { INF, sh, r2, sum, setStr, dijkstra, kruskal, subsetSum, knapsackBB, coinRow, change, shiftTable, goodSuffix, strMatch, residual, maxFlow, altPath, bipartite, stable, counting, fold, hashing, activity, huffman, loops, statements, venn };
+  root.E = { INF, sh, r2, sum, setStr, dijkstra, kruskal, subsetSum, knapsackBB, coinRow, change, shiftTable, goodSuffix, strMatch, residual, maxFlow, altPath, bipartite, stable, counting, fold, hashing, activity, huffman, loops, lp, expr, statements, venn };
 })(typeof window === 'undefined' ? globalThis : window);

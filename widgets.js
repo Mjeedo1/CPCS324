@@ -30,7 +30,7 @@
   };
 
   W.table = sp => {
-    const el = div('w' + (sp.big ? ' full' : ['pm', 'pw', 's', 'x'].includes(sp.id) ? ' sm' : ' tb'), `<div class="tw${sp.log ? ' log' : ''}" tabindex="0" role="region" aria-label="جدول الحل"><table><thead><tr>${sp.head.map(h => `<th>${sub(h)}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`), tb = el.querySelector('tbody'), box = el.firstChild;
+    const el = div('w' + (sp.big ? ' full' : ['pm', 'pw', 's', 'x', 'z'].includes(sp.id) ? ' sm' : ' tb'), `<div class="tw${sp.log ? ' log' : ''}" tabindex="0" role="region" aria-label="جدول الحل"><table><thead><tr>${sp.head.map(h => `<th>${sub(h)}</th>`).join('')}</tr></thead><tbody></tbody></table></div>`), tb = el.querySelector('tbody'), box = el.firstChild;
     return { el, set(s) {
       const rows = s.rows || [], hl = s.hl || {}; while (tb.rows.length > rows.length) tb.deleteRow(-1); let foc = null;
       rows.forEach((r, i) => { let tr = tb.rows[i]; if (!tr) { tr = tb.insertRow(); r.forEach(() => tr.insertCell()); }
@@ -87,6 +87,23 @@
   W.gantt = sp => {
     const mx = Math.max(...sp.f), pc = v => v / mx * 100, el = div('w full', `<div class="gantt">${sp.s.map((s, i) => `<div><em>a${i + 1}</em><i style="left:${pc(s)}%;width:${pc(sp.f[i] - s)}%">${s}–${sp.f[i]}</i></div>`).join('')}<span style="position:absolute;left:40px;right:0;top:4px;bottom:0;pointer-events:none"><u></u>${Array.from({ length: mx + 1 }, (_, i) => i % 2 && mx > 14 ? '' : `<s style="left:${pc(i)}%">${i}</s>`).join('')}</span></div>`), B = [...el.querySelectorAll('.gantt i')], u = el.querySelector('u');
     return { el, set(s) { B.forEach((b, i) => (b.className = ((s.cls || {})[i + 1] || '') + (s.cur === i + 1 ? ' at' : ''))); u.style.left = pc(s.line || 0) + '%'; } };
+  };
+  W.plane = sp => {
+    const w = 480, h = 380, v = sp.view, X = x => 14 + (x - v.x0) / (v.x1 - v.x0) * (w - 28), Y = y => h - 14 - (y - v.y0) / (v.y1 - v.y0) * (h - 28), n = t => String(Math.round(t * 100) / 100).replace('-', '−');
+    const ends = l => { const c = []; if (l.b) [v.x0, v.x1].forEach(x => c.push([x, (l.c - l.a * x) / l.b])); if (l.a) [v.y0, v.y1].forEach(y => c.push([(l.c - l.b * y) / l.a, y])); const q = c.filter(p => p[0] >= v.x0 - 1e-9 && p[0] <= v.x1 + 1e-9 && p[1] >= v.y0 - 1e-9 && p[1] <= v.y1 + 1e-9).sort((a, b) => a[1] - b[1] || a[0] - b[0]); return [q[0], q[q.length - 1]]; };
+    const st = r => (r > 24 ? 5 : r > 10 ? 2 : 1), tick = (a, b) => { const s = st(b - a), r = []; for (let i = Math.ceil(a / s) * s; i <= b - .3; i += s) if (i) r.push(i); return r; };
+    const el = div('w', `<svg class="pln" viewBox="0 0 ${w} ${h}" role="img" aria-label="رسم الشروط والمنطقة المسموحة">${sp.polys.map((p, i) => `<polygon class="rg" data-r="${i}" points="${p.map(q => X(q[0]) + ',' + Y(q[1])).join(' ')}"/>`).join('')}<path class="ax" d="M${X(v.x0)},${Y(0)}H${X(v.x1)}M${X(0)},${Y(v.y0)}V${Y(v.y1)}"/>${tick(v.x0, v.x1).map(x => `<path class="ax" d="M${X(x)},${Y(0) - 4}v8"/><text class="tk" x="${X(x)}" y="${Math.min(h - 6, Y(0) + 13)}">${n(x)}</text>`).join('')}${tick(v.y0, v.y1).map(y => `<path class="ax" d="M${X(0) - 4},${Y(y)}h8"/><text class="tk" x="${Math.max(9, X(0) - 13)}" y="${Y(y)}">${n(y)}</text>`).join('')}<text class="an" x="${X(v.x1) - 6}" y="${Y(0) - 14}">x</text><text class="an" x="${X(0) + 14}" y="${Y(v.y1) + 6}">y</text>
+      ${sp.lines.map((l, i) => { const [a, b] = ends(l), t = .07, bx = X(b[0] + (a[0] - b[0]) * t), by = Y(b[1] + (a[1] - b[1]) * t); return `<g class="ln" data-i="${i}"><path pathLength="1" d="M${X(a[0])},${Y(a[1])}L${X(b[0])},${Y(b[1])}"/><circle cx="${bx}" cy="${by}" r="12"/><text x="${bx}" y="${by + 1}">${i + 1}</text></g>`; }).join('')}<path class="ray" pathLength="1"/><g class="ps"></g></svg>`);
+    /* مكان اسم النقطة: أول مكان ما يمر عليه خط، عشان ما ينقرا الخط كأنه سالب */
+    const L = [...sp.lines, { a: 1, b: 0, c: 0 }, { a: 0, b: 1, c: 0 }].map(ends).map(e => e.map(p => [X(p[0]), Y(p[1])]));
+    const hit = (l, x, y, bw) => { const [[ax, ay], [bx, by]] = l; for (let i = 0; i <= 200; i++) { const px = ax + (bx - ax) * i / 200, py = ay + (by - ay) * i / 200; if (Math.abs(px - x) < bw / 2 + 1 && Math.abs(py - y) < 12) return 1; } return 0; };
+    const spot = (x, y, bw) => { let best = null, m = 1e9; [[1, -.9], [1, 0], [-1, -.9], [1, .9], [-1, 0], [0, -1.3], [-1, .9], [0, 1.3], [1.5, -1.6], [-1.5, -1.6]].forEach(([dx, dy], i) => { const cx = x + dx * (bw / 2 + 11), cy = y + dy * 20, o = cx - bw / 2 < 2 || cx + bw / 2 > w - 2 || cy < 12 || cy > h - 12 ? 9 : 0, k = o + L.reduce((s, l) => s + hit(l, cx, cy, bw), 0) + i / 100; if (k < m) { m = k; best = [cx, cy]; } }); return best; };
+    const G = [...el.querySelectorAll('.ln')], R = [...el.querySelectorAll('.rg')], ps = el.querySelector('.ps'), ray = el.querySelector('.ray');
+    return { el, set(s) {
+      G.forEach((g, i) => g.setAttribute('class', 'ln' + (i < s.n ? ' in' : '') + (i === s.cur ? ' cur' : ''))); R.forEach((r, i) => r.setAttribute('class', 'rg' + (i === s.reg ? ' on' : '')));
+      ps.innerHTML = s.pts.map(([x, y, c]) => { const t = `(${n(x)},${n(y)})`, bw = t.length * 9.2 + 8, [cx, cy] = spot(X(x), Y(y), bw); return `<g class="pt ${c}"><circle cx="${X(x)}" cy="${Y(y)}" r="7"/><rect x="${cx - bw / 2}" y="${cy - 11}" width="${bw}" height="22" rx="5"/><text x="${cx}" y="${cy + 1}">${t}</text></g>`; }).join('');
+      ray.setAttribute('class', 'ray' + (s.ray ? ' in' : '')); if (s.ray) { const [x, y, dx, dy] = s.ray, k = Math.min(dx ? (v.x1 - x) / dx : 1e9, dy ? (v.y1 - y) / dy : 1e9) * .92, a = [X(x), Y(y)], b = [X(x + dx * k), Y(y + dy * k)], t = Math.atan2(b[1] - a[1], b[0] - a[0]), q = d => `L${b[0] - 14 * Math.cos(t + d)},${b[1] - 14 * Math.sin(t + d)}`; ray.setAttribute('d', `M${a}L${b}${q(.45)}M${b}${q(-.45)}`); }
+    } };
   };
   W.chips = () => { const el = div('w full', '<div class="chips"></div>'); return { el, set(s) { el.firstChild.innerHTML = s.chips.map(([t, c]) => `<span class="${c}">${esc(t)}</span>`).join(''); } }; };
   W.state = sp => { const el = div('w full', `<ol class="state">${sp.items.map((q, i) => `<li><span>${i + 1}. ${esc(q)}</span><b></b></li>`).join('')}</ol>`), L = [...el.firstChild.children]; return { el, set(s) { L.forEach((li, i) => { const b = li.lastChild, a = s.ans[i] || ''; if (b.textContent !== a) { b.textContent = a; b.className = 'pop'; } li.className = s.cur === i ? 'cur' : ''; }); } }; };

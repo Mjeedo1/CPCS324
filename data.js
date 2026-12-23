@@ -41,6 +41,10 @@
       recipe: ['رتب بـ `v/w` من الأعلى.', '`ub = v + (W − w) × r`، و `r` هي `v/w` للعنصر الجاي.', 'فك الفرع صاحب أعلى `ub`.', 'قص إذا الوزن زاد، أو `ub` مو أحسن من الحل اللي عندك.'], trap: 'الـ `v/w` في المعادلة حق العنصر الجاي، مو اللي قررت فيه.' },
     { id: 'change', name: 'Change-Making DP', ar: 'أقل عدد عملات', prob: '65–80%', exams: ['Final Fall 2025'],
       recipe: ['`F[0] = 0`.', '`F[i] = min(F[i − d]) + 1` لكل عملة `d ≤ i`.', 'ارجع من الآخر واطرح العملة المختارة.'], trap: 'لا تاخذ أكبر عملة على طول. هنا `7+1+1` ثلاث عملات، و `4+5` ثنتين.' },
+    { id: 'lp', name: 'Linear Programming', ar: 'أكبر قيمة بالرسم', prob: '40–60%', exams: ['Final Winter 2023 MakeUp'],
+      recipe: ['كل شرط يصير خط: خذ منه نقطتين، مرة `x = 0` ومرة `y = 0`.', 'جرّب `(0,0)` في الشرط: صح نظلل جهتها، غلط نظلل الثانية.', 'طلع زوايا المنطقة المشتركة، والتقاطع حله بالمعادلتين.', 'عوّض كل زاوية في `z` وخذ الأكبر.'], trap: 'إذا الخط يمر على `(0,0)` جرّب `(1,0)` بدالها. وإذا المنطقة مفتوحة و `z` يكبر فيها، الجواب `UNBOUNDED` مو أكبر زاوية.' },
+    { id: 'iter', name: 'Iterative Improvement', ar: 'أسئلة نظرية', prob: '40–60%', exams: ['Final Fall 2025'],
+      recipe: ['يبدأ من `feasible solution`.', 'يحسّنه بتغيير صغير مسموح.', 'يوقف لما ما يبقى تغيير يحسّنه.', 'أمثلته: `LP` و `Max-Flow` و `Matching` و `Stable Marriage`.'], trap: 'الـ `feasible` معناه يحقق كل الشروط، مو معناه الأحسن. والحل اللي يوقف عنده ممكن يكون `local` مو `global`.' },
     { id: 'activity', name: 'Activity Selection', ar: 'اختيار الأنشطة', prob: '20–40%', exams: ['Final Fall 2020'],
       recipe: ['مرتبة حسب النهاية `f`.', 'خذ `a₁` دايم.', 'خذ اللي بعده إذا `s[m] ≥ f[k]`، و `k` آخر نشاط اخترته.'], trap: 'قارن البداية بنهاية آخر نشاط اخترته، مو آخر نشاط مريت عليه.' },
     { id: 'huffman', name: 'Huffman', ar: 'شجرة الترميز', prob: '20–40%', exams: ['Final Summer 2018'],
@@ -152,10 +156,22 @@
     const keys = ['HARAM', 'MASJID', 'SALE', 'ZAM', 'EXAM', 'FINAL'], r = E.hashing({ keys, official: [9, 5, 3, 1, 3, 7] }), own = E.hashing({ keys });
     r.add(`ملاحظة مهمة: لو طبقت الطريقة المكتوبة في السؤال حرفيًا، \`SALE\` تطلع \`6\` و \`FINAL\` تطلع \`1\`. وقتها الجدول يصير: ${own.put.map(p => `\`${p.key}→${p.s}\``).join('، ')}. اسأل الدكتور أي طريقة يعتمد.`); r.own = own; return r;
   });
+  const LPT = 'Solve the following linear programming problem geometrically. ';
+  q('lp-1', 'lp', 'Max z = 3x + y (Bounded)', 'Winter 2023 MakeUp Final Q4(a)', '5', LPT + 'Maximize z = 3x + y subject to: −x + y ≤ 1, 2x + y ≤ 4, x ≥ 0, y ≥ 0.', () => E.lp({ z: [3, 1], cons: [{ a: -1, b: 1, op: '≤', c: 1 }, { a: 2, b: 1, op: '≤', c: 4 }] }));
+  q('lp-2', 'lp', 'Max z = x + 2y (Unbounded)', 'Winter 2023 MakeUp Final Q4(b)', '5', LPT + 'Maximize z = x + 2y subject to: 4x ≥ y, y ≤ 3 + x, x ≥ 0, y ≥ 0.', () => E.lp({ z: [1, 2], cons: [{ t: '4x ≥ y', a: 4, b: -1, op: '≥', c: 0, pts: [[0, 0], [1, 4]] }, { t: 'y ≤ 3 + x', a: -1, b: 1, op: '≤', c: 3, pts: [[0, 3], [1, 4]] }] }));
+  q('iter-1', 'iter', 'Chapter 19: 7 فقرات نظرية', 'Fall 2025 Final Q4', '8', 'Chapter 19 Iterative Improvement, theory: answer each statement.', () => E.statements({ intro: 'سبع فقرات من شابتر 19. الملف حاط الجواب الصحيح بدون الخيارات، فاحفظ الجملة نفسها.', items: [
+    { q: 'Iterative Improvement is primarily used for:', a: 'Optimization problems', why: 'نحسّن الحل خطوة خطوة، يعني ندور الأحسن: `optimization`.' },
+    { q: 'An Iterative Improvement algorithm always begins with:', a: 'A feasible solution', why: 'لازم يبدأ من حل مسموح `feasible`، ثم يحسّنه.' },
+    { q: 'A feasible solution is:', a: 'A solution that satisfies all constraints', why: '`feasible` يعني يحقق كل الشروط، حتى لو مو الأحسن.' },
+    { q: 'An Iterative Improvement algorithm terminates when:', a: 'No allowed local change improves objective', why: 'يوقف لما ما يبقى تغيير صغير يحسّن. مو بعد عدد خطوات محدد.' },
+    { q: 'Local vs. global optimum issue means:', a: 'May stop at locally optimal but globally suboptimal', why: 'ممكن يوقف عند أحسن حل حوله، وفيه أحسن منه بعيد.' },
+    { q: 'Slide real-world analogy for local vs. global optimum:', a: 'Highest point in a hilly area on a foggy day', why: 'مثال السلايد: ضباب وتلال. توصل قمة وتحسبها الأعلى، وفيه أعلى منها ما تشوفها.' },
+    { q: 'Problems solved by Iterative Improvement:', a: 'Linear Programming, Max-Flow, Matching, Stable Marriage', why: 'أربع مسائل، وكلها عندك في الموقع: `LP` و `Max-Flow` و `Matching` و `Stable Marriage`.' }] }));
   q('activity-1', 'activity', 'Recursive selector, 7 activities', 'Fall 2020 Final Q5', '16', 'Trace Recursive-Activity-Selector(s, f, 0, 8) on the given 7 activities and output the maximum mutually compatible set.', () => E.activity({ s: [1, 3, 2, 0, 5, 8, 11], f: [3, 4, 5, 7, 9, 10, 12] }));
   q('huffman-1', 'huffman', 'a:45 b:13 c:12 d:16 e:9 f:5', 'Summer 2018 Final Q3', '15', 'Construct the Huffman tree and prefix-free codes for {a:45, b:13, c:12, d:16, e:9, f:5}. Compute the average codeword length and encode "BADFACE".', () => E.huffman({ freq: { a: 45, b: 13, c: 12, d: 16, e: 9, f: 5 }, word: 'BADFACE' }), [2, 'مرة فاينل ومرة سلايد 113']);
 
   topics.forEach(t => { t.count = t.exams.length; t.qs = Q.filter(x => x.topic === t.id); });
+  root.EXCLUDED = ['Brute Force', 'B-Tree', 'Assembly Line', 'Matrix Chain', 'LCS', 'Coin Collecting', 'Knapsack DP & Memory Functions', 'OBST', 'Floyd', 'Prim', 'Simplex Method'];
   root.TOPICS = topics.slice().sort((a, b) => b.count - a.count || (parseInt(b.prob) - parseInt(a.prob)));
   root.QS = root.TOPICS.flatMap(t => t.qs);
 })(typeof window === 'undefined' ? globalThis : window);

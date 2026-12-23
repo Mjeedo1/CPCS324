@@ -16,10 +16,10 @@
   /* ---------- الرئيسية ---------- */
   function home() {
     const dn = QS.filter(q => mem.done[q.id]).length, nx = QS.find(q => q.id === mem.last && !mem.done[q.id]) || QS.find(q => !mem.done[q.id]) || QS[0];
-    app.innerHTML = `<section class="hero"><div class="wrap"><div><h1>أسئلة الفاينل السابقة، محلولة قدامك خطوة بخطوة</h1><p>34 سؤال مرتبة من الأكثر تكرار للأقل. فوق كل سؤال شرح الجزئية بالفيديو، ثم احفظ طريقة الحل واختبر نفسك.</p></div>
+    app.innerHTML = `<section class="hero"><div class="wrap"><div><h1>أسئلة الفاينل السابقة، محلولة قدامك خطوة بخطوة</h1><p>${QS.length} سؤال مرتبة من الأكثر تكرار للأقل. فوق كل سؤال شرح الجزئية بالفيديو، ثم احفظ طريقة الحل واختبر نفسك.</p></div>
       <div><div class="row" style="justify-content:space-between"><span>حفظت ${dn} من ${QS.length}</span></div><div class="prog"><i style="width:${dn / QS.length * 100}%"></i></div><div class="row" style="margin-top:14px"><a class="btn hi" href="#q-${nx.id}">${dn || mem.last ? 'كمّل المذاكرة' : 'ابدأ المذاكرة'}</a><a class="btn ghost" href="#exam">الاختبار</a></div></div></div></section>
       <div class="wrap"><div class="scale">كم مرة جا النوع في الاختبارات: <span>${[1, 2, 3, 4, 5, 6].map(n => `<b class="h${n}">${n}</b>`).join('')}</span></div>
-      ${TOPICS.map(t => `<section class="topic">${num(t.count)}<div class="in"><h2><bdi>${t.name}</bdi></h2><p>${t.ar}، احتمال يجي ${`<bdi dir="ltr">${t.prob}</bdi>`}</p><p class="ex">${t.exams.map(x => `<bdi>${esc(x)}</bdi>`).join('، ')}</p></div><div class="qs">${t.qs.map(q => `<a href="#q-${q.id}" class="${mem.done[q.id] ? 'done' : ''}">${mem.done[q.id] ? '<span class="tick" aria-label="محفوظ">✓</span>' : ''}<bdi>${esc(q.title)}</bdi>${same(q)}</a>`).join('')}</div></section>`).join('')}<section class="more"><h2>شباتر بدون سؤال في الملف</h2><div class="qs">${Object.entries(CHAPTERS).map(([k, c]) => `<a href="#ch-${k}"><bdi>${c.name}</bdi></a>`).join('')}</div></section><div class="foot"></div></div>`;
+      ${TOPICS.map(t => `<section class="topic">${num(t.count)}<div class="in"><h2><bdi>${t.name}</bdi></h2><p>${t.ar}، احتمال يجي ${`<bdi dir="ltr">${t.prob}</bdi>`}</p><p class="ex">${t.exams.map(x => `<bdi>${esc(x)}</bdi>`).join('، ')}</p></div><div class="qs">${t.qs.map(q => `<a href="#q-${q.id}" class="${mem.done[q.id] ? 'done' : ''}">${mem.done[q.id] ? '<span class="tick" aria-label="محفوظ">✓</span>' : ''}<bdi>${esc(q.title)}</bdi>${same(q)}</a>`).join('')}</div></section>`).join('')}<section class="more"><h2>شباتر بدون سؤال في الملف</h2><div class="qs">${Object.entries(CHAPTERS).map(([k, c]) => `<a href="#ch-${k}"><bdi>${c.name}</bdi></a>`).join('')}</div></section><section class="more"><h2>محذوف من الفاينل</h2><p class="out">${EXCLUDED.map(x => `<bdi>${esc(x)}</bdi>`).join('، ')}</p></section></div>`;
   }
 
   /* ---------- شرح الجزئية: فكرة، فيديو، أنيميشن ---------- */
@@ -83,7 +83,7 @@
   }
   function form(q, vals, g) {
     return q.form.map(b => b.rows ? `<div class="tw ft${b.prose ? ' pr' : ''}"><table><thead><tr>${b.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r => `<tr>${r.map(c => (typeof c === 'string' ? `<td class="p">${esc(c)}</td>` : `<td>${field(c, vals[c.id], g)}</td>`)).join('')}</tr>`).join('')}</tbody></table></div>`
-      : `<div class="its">${b.items.filter(i => !i.f.hidden).map(i => i.radio ? `<fieldset><legend>${esc(i.label)}</legend>${i.f.opts.map(([k, t]) => { const on = vals[i.f.id] === k, c = !g ? '' : k === i.f.a ? ' r-ok' : on ? ' r-no' : ''; return `<label class="opt${c}"><input type="radio" name="${i.f.id}" data-f="${i.f.id}" value="${esc(k)}"${on ? ' checked' : ''}${g ? ' disabled' : ''}><span class="m">${esc(t)}</span></label>`; }).join('')}</fieldset>` : `<label><span>${esc(i.label)}</span>${field(i.f, vals[i.f.id], g)}</label>`).join('')}</div>`).join('');
+      : `<div class="its">${b.items.filter(i => !i.f.hidden).map(i => i.radio ? `<fieldset><legend><bdi>${esc(i.label)}</bdi></legend>${i.f.opts.map(([k, t]) => { const on = vals[i.f.id] === k, c = !g ? '' : k === i.f.a ? ' r-ok' : on ? ' r-no' : ''; return `<label class="opt${c}"><input type="radio" name="${i.f.id}" data-f="${i.f.id}" value="${esc(k)}"${on ? ' checked' : ''}${g ? ' disabled' : ''}><span class="m">${esc(t)}</span></label>`; }).join('')}</fieldset>` : `<label><span>${esc(i.label)}</span>${field(i.f, vals[i.f.id], g)}</label>`).join('')}</div>`).join('');
   }
   function sheet(host, q, vals, g, onEdit) {
     host.innerHTML = `<p class="stmt ltr" style="margin:0">${esc(q.text)}</p>${q.show.length ? '<div class="show ws"></div>' : ''}${q.hint && !g ? `<p class="hint">${fmt(q.hint)}</p>` : ''}${form(q, vals, g)}${g ? `<div><h2>الحل خطوة بخطوة</h2>${q.multi ? `<p class="mute">${q.multi}</p>` : ''}<div id="pl" style="margin-top:10px"></div></div>` : ''}`;
@@ -107,15 +107,15 @@
   }
 
   /* ---------- الاختبار ---------- */
-  let cache = null; const paper = () => { if (!cache || cache.seed !== mem.exam.seed) cache = { seed: mem.exam.seed, qs: X.exam(mem.exam.seed) }; return cache.qs; };
+  let cache = null; const paper = () => { if (!cache || cache.seed !== mem.exam.seed) cache = { seed: mem.exam.seed, qs: X.exam(mem.exam.seed, mem.exam.v) }; return cache.qs; };
   const left = () => Math.max(0, mem.exam.start + X.MINUTES * 60000 - Date.now());
   const hms = ms => { const s = Math.ceil(ms / 1000), p = n => String(n).padStart(2, '0'); return `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
   function finish() { const e = mem.exam, qs = paper(); if (e.done) return; e.done = Date.now(); e.score = E.sum(qs.map((q, i) => pts(q, e.vals[i] || {}))); e.view = null; mem.tries = [{ at: e.done, s: e.score }, ...mem.tries].slice(0, 5); save(); if (location.hash === '#exam') { exam(); scrollTo(0, 0); } }
-  const begin = () => { mem.exam = { seed: Math.floor(Math.random() * 1e9), start: Date.now(), vals: {}, cur: 0 }; save(); exam(); scrollTo(0, 0); };
+  const begin = () => { mem.exam = { v: 2, seed: Math.floor(Math.random() * 1e9), start: Date.now(), vals: {}, cur: 0 }; save(); exam(); scrollTo(0, 0); };
   function exam() {
     const e = mem.exam; if (pl) { pl.stop(); pl = null; }
     if (!e) {
-      app.innerHTML = `<div class="wrap" style="padding-top:28px"><h1>اختبار تجريبي: ساعتين و 30 درجة</h1><p style="margin-top:8px;max-width:62ch">9 أسئلة جديدة بنفس أفكار الاختبارات السابقة، وتتغير كل مرة. الوقت يمشي حتى لو قفلت الصفحة، وإجاباتك محفوظة إذا رجعت.</p><ul class="plan">${X.PLAN.map(([m, t]) => `<li><span>${t.map(x => `<bdi>${T[x].name}</bdi>`).join(' أو ')}</span><b>${mk(m)}</b></li>`).join('')}</ul><button class="btn" id="go">ابدأ الاختبار</button>${mem.tries.length ? `<p class="mute" style="margin:18px 0 40px">محاولاتك السابقة: ${mem.tries.map(x => `<bdi dir="ltr">${x.s}/30</bdi>`).join('، ')}</p>` : '<div class="foot"></div>'}</div>`;
+      app.innerHTML = `<div class="wrap" style="padding-top:28px"><h1>اختبار تجريبي: ساعتين و 30 درجة</h1><p style="margin-top:8px;max-width:62ch">${X.PLAN.length} أسئلة جديدة بنفس أفكار الاختبارات السابقة، وتتغير كل مرة. الوقت يمشي حتى لو قفلت الصفحة، وإجاباتك محفوظة إذا رجعت.</p><ul class="plan">${X.PLAN.map(([m, t]) => `<li><span>${t.map(x => `<bdi>${T[x].name}</bdi>`).join(' أو ')}</span><b>${mk(m)}</b></li>`).join('')}</ul><button class="btn" id="go">ابدأ الاختبار</button>${mem.tries.length ? `<p class="mute" style="margin:18px 0 40px">محاولاتك السابقة: ${mem.tries.map(x => `<bdi dir="ltr">${x.s}/30</bdi>`).join('، ')}</p>` : '<div class="foot"></div>'}</div>`;
       document.getElementById('go').onclick = begin; return;
     }
     if (!e.done && left() <= 0) { finish(); return; }
